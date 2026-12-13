@@ -2,10 +2,31 @@
   "rules": {
     ".read": false,
     ".write": false,
+    "admins": {
+      ".read": "auth != null",
+      ".write": false
+    },
     "users": {
-      "$uid": {
-        ".read": "auth != null && auth.uid === $uid",
-        ".write": "auth != null && auth.uid === $uid"
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$userId": {
+        ".read": "auth != null && auth.uid === $userId",
+        ".write": "auth != null && auth.uid === $userId",
+        "projects": {
+          "$projectId": {
+            ".validate": "newData.hasChildren(['name', 'code'])",
+            "name": { ".validate": "newData.isString() && newData.val().length > 0" },
+            "code": { ".validate": "newData.isString() && newData.val().length > 0" }
+          }
+        },
+        "records": {
+          "$entryId": {
+            ".validate": "newData.hasChildren(['date', 'projectId', 'startTime', 'endTime'])",
+            "date": { ".validate": "newData.isString() && newData.val().matches(/^\\d{4}-\\d{2}-\\d{2}$/)" },
+            "startTime": { ".validate": "newData.isString() && newData.val().matches(/^\\d{2}:\\d{2}$/)" },
+            "endTime": { ".validate": "newData.isString() && newData.val().matches(/^\\d{2}:\\d{2}$/) && newData.val() > newData.parent().child('startTime').val()" },
+            "breakTime": { ".validate": "newData.isNumber() && newData.val() >= 0" }
+          }
+        }
       }
     }
   }

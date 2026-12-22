@@ -1420,7 +1420,7 @@
         return;
       }
       if (state.editingCompanyId) {
-        database.ref(`users/${state.user.uid}/companies/${state.editingCompanyId}`).update({ name })
+        trackSync(database.ref(`users/${state.user.uid}/companies/${state.editingCompanyId}`).update({ name }))
           .then(() => {
             hideQuickCompanyForm();
             loadCompanies();
@@ -1432,7 +1432,7 @@
       } else {
         const companyId = uuid.v4();
         const newCompany = { name };
-        database.ref(`users/${state.user.uid}/companies/${companyId}`).set(newCompany)
+        trackSync(database.ref(`users/${state.user.uid}/companies/${companyId}`).set(newCompany))
           .then(() => {
             hideQuickCompanyForm();
             loadCompanies();
@@ -1453,7 +1453,7 @@
         state.companies = snapshot.val() || {};
         loadCompanies();
         updateStatistics();
-        updateSyncStatus('synced');
+        markDataLoaded();
       });
       
       database.ref(`users/${userId}/projects`).on('value', (snapshot) => {
@@ -1461,7 +1461,7 @@
         loadProjects();
         updateStatistics();
         initCharts();
-        updateSyncStatus('synced');
+        markDataLoaded();
       });
       
       database.ref(`users/${userId}/records`).on('value', (snapshot) => {
@@ -1469,7 +1469,7 @@
         loadRecords();
         updateStatistics();
         initCharts();
-        updateSyncStatus('synced');
+        markDataLoaded();
       });
       
       database.ref(`users/${userId}/companySettings`).on('value', (snapshot) => {
@@ -1483,40 +1483,45 @@
       });
     }
     
+    // Statusen visar det verkliga läget: offline, väntar på servern eller allt sparat.
+    let pendingWrites = 0;
+    let dataLoaded = false;
+    
     function updateConnectionStatus() {
       const indicator = document.getElementById('sync-indicator');
+      if (!indicator) return;
+      let status = 'synced';
+      let textKey = 'synchronized';
       if (!state.isOnline) {
-        indicator.className = 'sync-indicator offline';
-        indicator.innerHTML = '<div class="dot"></div><span>' + translations[state.currentLanguage]['offline'] + '</span>';
-        return;
+        status = textKey = 'offline';
+      } else if (pendingWrites > 0 || !dataLoaded) {
+        status = textKey = 'syncing';
       }
-      indicator.className = 'sync-indicator syncing';
-      indicator.innerHTML = '<div class="dot"></div><span>' + translations[state.currentLanguage]['syncing'] + '</span>';
+      indicator.className = 'sync-indicator ' + status;
+      indicator.innerHTML = '<div class="dot"></div><span>' + translations[state.currentLanguage][textKey] + '</span>';
     }
     
-    function updateSyncStatus(status) {
-      if (!state.isOnline) return;
-      const indicator = document.getElementById('sync-indicator');
-      if (status === 'syncing') {
-        indicator.className = 'sync-indicator syncing';
-        indicator.innerHTML = '<div class="dot"></div><span>' + translations[state.currentLanguage]['syncing'] + '</span>';
-      } else if (status === 'synced') {
-        indicator.className = 'sync-indicator synced';
-        indicator.innerHTML = '<div class="dot"></div><span>' + translations[state.currentLanguage]['synchronized'] + '</span>';
-        setTimeout(() => {
-          if (state.isOnline && indicator.className.includes('synced')) {
-            indicator.className = 'sync-indicator syncing';
-            indicator.innerHTML = '<div class="dot"></div><span>' + translations[state.currentLanguage]['syncing'] + '</span>';
-          }
-        }, 3000);
-      }
+    function markDataLoaded() {
+      dataLoaded = true;
+      updateConnectionStatus();
+    }
+    
+    // Håller "Synkroniserar..." kvar tills servern har bekräftat (eller nekat) skrivningen.
+    function trackSync(promise) {
+      pendingWrites++;
+      updateConnectionStatus();
+      const done = () => {
+        pendingWrites--;
+        updateConnectionStatus();
+      };
+      promise.then(done, done);
+      return promise;
     }
     
     function setupConnectionMonitoring() {
       window.addEventListener('online', () => {
         state.isOnline = true;
         updateConnectionStatus();
-        updateSyncStatus('syncing');
       });
       window.addEventListener('offline', () => {
         state.isOnline = false;
@@ -1576,7 +1581,7 @@
         })
         .then(() => {
           const userData = { firstName, lastName, email, phone: '' };
-          return database.ref(`users/${state.user.uid}`).set(userData);
+          return trackSync(database.ref(`users/${state.user.uid}`).set(userData));
         })
         .then(() => {
           const defaultCompanies = {
@@ -1584,7 +1589,7 @@
             [uuid.v4()]: { name: 'NCC' },
             [uuid.v4()]: { name: 'Skanska' }
           };
-          return database.ref(`users/${state.user.uid}/companies`).set(defaultCompanies);
+          return trackSync(database.ref(`users/${state.user.uid}/companies`).set(defaultCompanies));
         })
         .then(() => {
           return database.ref(`users/${state.user.uid}/companies`).once('value');
@@ -1598,7 +1603,7 @@
             [uuid.v4()]: { name: 'Brounderhåll', code: 'BRM-45', companyId: companyIds[2] || '' },
             [uuid.v4()]: { name: 'Vägutbyggnad', code: 'HWY-12', companyId: companyIds[0] || '' }
           };
-          return database.ref(`users/${state.user.uid}/projects`).set(defaultProjects);
+          return trackSync(database.ref(`users/${state.user.uid}/projects`).set(defaultProjects));
         })
         .then(() => {
           const defaultCompanySettings = {
@@ -1608,7 +1613,7 @@
             phone: '079-079 00 45',
             orgnr: '559096-5983'
           };
-          return database.ref(`users/${state.user.uid}/companySettings`).set(defaultCompanySettings);
+          return trackSync(database.ref(`users/${state.user.uid}/companySettings`).set(defaultCompanySettings));
         })
         .then(() => {
           showApp();
@@ -1712,7 +1717,6 @@
     function handleEditUser(e) {
       e.preventDefault();
       showLoading(true);
-      updateSyncStatus('syncing');
       const firstName = document.getElementById('edit-first-name').value;
       const lastName = document.getElementById('edit-last-name').value;
       const phone = document.getElementById('edit-phone').value;
@@ -1722,7 +1726,7 @@
       auth.currentUser.updateProfile({ displayName: `${firstName} ${lastName}` })
         .then(() => {
           const userUpdates = { firstName, lastName, phone };
-          return database.ref(`users/${state.user.uid}`).update(userUpdates);
+          return trackSync(database.ref(`users/${state.user.uid}`).update(userUpdates));
         })
         .then(() => {
           updateUserInfo();
@@ -1739,7 +1743,6 @@
     function handleCompanySettings(e) {
       e.preventDefault();
       showLoading(true);
-      updateSyncStatus('syncing');
       const companySettings = {
         name: document.getElementById('company-name').value,
         address: document.getElementById('company-address').value,
@@ -1747,7 +1750,7 @@
         phone: document.getElementById('company-phone').value,
         orgnr: document.getElementById('company-orgnr').value
       };
-      database.ref(`users/${state.user.uid}/companySettings`).set(companySettings)
+      trackSync(database.ref(`users/${state.user.uid}/companySettings`).set(companySettings))
         .then(() => {
           state.companySettings = companySettings;
           showLoading(false);
@@ -1864,7 +1867,7 @@
             return;
           }
           if (confirm(translations[state.currentLanguage]['confirm_delete'])) {
-            database.ref(`users/${state.user.uid}/companies/${companyId}`).remove()
+            trackSync(database.ref(`users/${state.user.uid}/companies/${companyId}`).remove())
               .then(() => showAlert(translations[state.currentLanguage]['company_deleted'], 'success'))
               .catch(error => showAlert(translations[state.currentLanguage]['delete_error'] + error.message, 'error'));
           }
@@ -1945,7 +1948,7 @@
         btn.addEventListener('click', () => {
           const projectId = btn.dataset.id;
           if (confirm(translations[state.currentLanguage]['confirm_delete'])) {
-            database.ref(`users/${state.user.uid}/projects/${projectId}`).remove();
+            trackSync(database.ref(`users/${state.user.uid}/projects/${projectId}`).remove());
           }
         });
       });
@@ -1953,7 +1956,6 @@
     
     function handleTimeEntrySubmit(e) {
       e.preventDefault();
-      updateSyncStatus('syncing');
       const date = document.getElementById('entry-date').value;
       const projectId = document.getElementById('selected-project-id').value;
       const startTime = document.getElementById('start-time').value;
@@ -1973,7 +1975,7 @@
         notes: document.getElementById('notes').value,
         coworkers: document.getElementById('coworkers').value
       };
-      database.ref(`users/${state.user.uid}/records/${recordId}`).set(newRecord)
+      trackSync(database.ref(`users/${state.user.uid}/records/${recordId}`).set(newRecord))
         .then(() => {
           resetTimeEntryForm();
           showAlert(translations[state.currentLanguage]['record_saved'], 'success');
@@ -2510,7 +2512,6 @@
     
     function handleAddProject(e) {
       e.preventDefault();
-      updateSyncStatus('syncing');
       const companyId = document.getElementById('new-project-company').value;
       const name = document.getElementById('new-project-name').value;
       const code = document.getElementById('new-project-code').value;
@@ -2520,7 +2521,7 @@
       }
       if (state.editingProjectId) {
         const projectRef = database.ref(`users/${state.user.uid}/projects/${state.editingProjectId}`);
-        projectRef.update({ name, code, companyId })
+        trackSync(projectRef.update({ name, code, companyId }))
           .then(() => {
             resetProjectForm();
             switchToProjectsTab();
@@ -2532,7 +2533,7 @@
       } else {
         const projectId = uuid.v4();
         const newProject = { name, code, companyId };
-        database.ref(`users/${state.user.uid}/projects/${projectId}`).set(newProject)
+        trackSync(database.ref(`users/${state.user.uid}/projects/${projectId}`).set(newProject))
           .then(() => {
             resetProjectForm();
             switchToProjectsTab();
@@ -2639,7 +2640,6 @@
     
     function handleEditRecord(e) {
       e.preventDefault();
-      updateSyncStatus('syncing');
       
       const recordId = document.getElementById('edit-record-id').value;
       const projectId = document.getElementById('edit-selected-project-id').value;
@@ -2659,7 +2659,7 @@
         coworkers: document.getElementById('edit-coworkers').value
       };
       
-      database.ref(`users/${state.user.uid}/records/${recordId}`).set(updatedRecord)
+      trackSync(database.ref(`users/${state.user.uid}/records/${recordId}`).set(updatedRecord))
         .then(() => {
           closeEditRecordModal();
           showAlert(translations[state.currentLanguage]['record_updated'], 'success');
@@ -2678,8 +2678,7 @@
     }
     
     function deleteRecord(recordId) {
-      updateSyncStatus('syncing');
-      database.ref(`users/${state.user.uid}/records/${recordId}`).remove()
+      trackSync(database.ref(`users/${state.user.uid}/records/${recordId}`).remove())
         .then(() => {
           showAlert(translations[state.currentLanguage]['record_deleted'], 'success');
         })

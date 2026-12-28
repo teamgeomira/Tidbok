@@ -963,6 +963,7 @@
     
     function changeLanguage(lang) {
       state.currentLanguage = lang;
+      if (window.TimeValidation) setTimeout(window.TimeValidation.renderBanner, 0);
       localStorage.setItem('language', lang);
       document.querySelectorAll('[data-i18n]').forEach(el => {
         const key = el.getAttribute('data-i18n');
@@ -1467,6 +1468,7 @@
       database.ref(`users/${userId}/records`).on('value', (snapshot) => {
         state.records = snapshot.val() || {};
         loadRecords();
+        if (window.TimeValidation) window.TimeValidation.renderBanner();
         updateStatistics();
         initCharts();
         markDataLoaded();
@@ -1954,7 +1956,7 @@
       });
     }
     
-    function handleTimeEntrySubmit(e) {
+    async function handleTimeEntrySubmit(e) {
       e.preventDefault();
       const date = document.getElementById('entry-date').value;
       const projectId = document.getElementById('selected-project-id').value;
@@ -1975,6 +1977,8 @@
         notes: document.getElementById('notes').value,
         coworkers: document.getElementById('coworkers').value
       };
+      // Validering: dubblett samma dag/projekt, överlapp, samma kund, dagsgräns
+      if (window.TimeValidation && !(await window.TimeValidation.check(newRecord, null))) return;
       trackSync(database.ref(`users/${state.user.uid}/records/${recordId}`).set(newRecord))
         .then(() => {
           resetTimeEntryForm();
@@ -2638,7 +2642,7 @@
       document.getElementById('edit-record-modal').classList.remove('flex');
     }
     
-    function handleEditRecord(e) {
+    async function handleEditRecord(e) {
       e.preventDefault();
       
       const recordId = document.getElementById('edit-record-id').value;
@@ -2658,6 +2662,8 @@
         notes: document.getElementById('edit-notes').value,
         coworkers: document.getElementById('edit-coworkers').value
       };
+      // Samma validering som för nya poster; posten själv räknas inte som konflikt
+      if (window.TimeValidation && !(await window.TimeValidation.check(updatedRecord, recordId))) return;
       
       trackSync(database.ref(`users/${state.user.uid}/records/${recordId}`).set(updatedRecord))
         .then(() => {

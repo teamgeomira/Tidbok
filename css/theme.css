@@ -528,3 +528,23 @@ body > .fixed.bottom-20.left-4 { display: none !important; } /* ersätts av hint
 .auth-container { align-items: stretch !important; justify-content: stretch !important; overflow-y: auto; }
 .auth-hero { min-height: 100vh; }
 @media (max-width: 900px) { .auth-hero { min-height: 0; } }
+
+/* ---- Validering av poster (v2.1) ---- */
+.tb-v-list { margin: 0; padding-left: 1.1rem; display: grid; gap: .5rem; list-style: disc; }
+.tb-v-list li { line-height: 1.45; }
+.tb-conflict-banner { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; padding: .65rem .85rem; margin-bottom: .75rem; border-radius: 10px; background: #fff7e6; border: 1px solid #f3d08a; color: #7a4f00; font-size: .9rem; }
+.tb-conflict-banner span { flex: 1; min-width: 180px; }
+.tb-conflict-banner .btn-outline, .tb-audit-row .btn-outline { padding: .3rem .7rem; font-size: .82rem; }
+.tb-audit-day { border: 1px solid #e5e7eb; border-radius: 10px; padding: .6rem .75rem; margin-bottom: .6rem; }
+.tb-audit-head { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin-bottom: .4rem; }
+.tb-tag { font-size: .72rem; font-weight: 600; padding: .1rem .5rem; border-radius: 99px; background: #fde8e8; color: #9b1c1c; }
+.tb-audit-row { display: grid; grid-template-columns: 6.5rem 1fr 3.5rem auto; gap: .5rem; align-items: center; padding: .3rem 0; border-top: 1px dashed #eee; font-size: .88rem; }
+.tb-audit-proj { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 520px) { .tb-audit-row { grid-template-columns: 1fr auto; } .tb-audit-proj { grid-column: 1 / -1; order: -1; white-space: normal; } }
+.tb-overlay { position: fixed; inset: 0; z-index: 70; background: rgba(17, 12, 35, .5); display: flex; align-items: center; justify-content: center; padding: 1rem; }
+.tb-dialog { background: #fff; border-radius: 14px; width: 100%; max-width: 32rem; max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 50px rgba(0,0,0,.25); }
+.tb-dialog.wide { max-width: 42rem; }
+.tb-dialog > div { padding: 1rem 1.1rem; }
+.tb-dialog > div + div { border-top: 1px solid #eee; }
+.tb-dialog .flex { display: flex; } .tb-dialog .flex-wrap { flex-wrap: wrap; } .tb-dialog .gap-2 { gap: .5rem; } .tb-dialog .justify-end { justify-content: flex-end; } .tb-dialog .justify-between { justify-content: space-between; } .tb-dialog .items-center { align-items: center; }
+.tb-validation .tb-dialog > div:first-child h3 { color: #6b21a8; }

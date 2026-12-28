@@ -4,6 +4,17 @@ Tidrapportering med realtidssynk (Firebase), 6 språk (sv, es, en, ru, pl, th), 
 
 **Live:** https://teamgeomira.github.io/Tidbok/
 
+## Version 2.1 – validering av poster
+
+Kontrolleras när en post sparas (ny post och redigering), i alla 6 språk:
+
+- **Samma dag + samma projekt** får bara registreras en gång. Mer tid samma dag kräver ett annat projekt. Knappen *Redigera befintlig* öppnar posten som redan finns.
+- **Överlappande tider** samma dag blockeras, oavsett projekt (06:30–12:00 och 12:00–16:00 är tillåtet).
+- **Grundkontroller:** sluttiden måste vara efter starttiden och rasten kortare än passet.
+- **Samma kund/leverantör** samma dag i ett annat projekt → varning med timmar hos kunden; kan sparas ändå.
+- **Mer än 12 h** samma dag → bekräftelse (`MAX_DAY_HOURS` i `js/validation.js`).
+- **Befintliga dubbletter/överlapp** visas i en gul ruta ovanför historiken med knappen *Granska*. Inget raderas automatiskt.
+
 ## Version 2.0 – vad är nytt
 
 - Nytt professionellt utseende i Geomiras färger (lila/indigo från logotypen), typsnitt Inter.
@@ -36,6 +47,7 @@ Uppgraderingen är bara kod; inga data raderas eller flyttas.
 | `js/app.js` | Huvudlogiken (flyttad från index.html) |
 | `js/i18n-extra.js` | Nya texter i alla 6 språk |
 | `js/ui.js` | Små förbättringar (arbetstid, hälsning, mobilmeny) |
+| `js/validation.js` | Validering av poster: dubbletter, överlapp, samma kund, dagsgräns |
 | `back.js`, `standar.js`, `keyboard-shortcuts.js`, `notes-autocomplete.js`, `screen-viewer.js` | Oförändrade |
 | `calibration.js` | Ny version utan hemlig nyckel |
 | `firebase/database.rules.json` | Rekommenderade säkerhetsregler |
